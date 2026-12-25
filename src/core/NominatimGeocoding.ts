@@ -1,11 +1,12 @@
 import type { Place } from "places-shared/place";
-import { asRecord, nonBlankText, type GeocodingSearchResult } from "places-shared/services";
+import { asRecord, nonBlankText, type PlaceSearchOptions, type GeocodingSearchResult } from "places-shared/services";
+import { isRecord } from "places-shared/utils";
 
 export const NOMINATIM_BASE_URL = "https://nominatim.openstreetmap.org";
 
 export function isNominatimResponse(value: unknown): value is INominatimResponse {
-  if (typeof value !== 'object' || value === null) return false;
-  const item = value as Record<string, unknown>;
+  if (!isRecord(value)) return false;
+  const item = value;
 
   return typeof item.lat === 'string'
     && typeof item.lon === 'string'
@@ -54,11 +55,11 @@ export function formatNominatimAddress(item: INominatimResponse): string {
   return address.length > 0 ? address.join(", ") : item.display_name;
 }
 
-export function buildNominatimSearchUrl(query: string, country?: string, options?: { viewbox?: string; bounded?: boolean; limit?: number; extratags?: boolean }): string {
+export function buildNominatimSearchUrl(query: string, country?: string, options?: PlaceSearchOptions & { viewbox?: string; bounded?: boolean; limit?: number; extratags?: boolean }): string {
   const params = new URLSearchParams({
     q: query,
     format: 'json',
-    limit: String(options?.limit ?? 10),
+    limit: String(options?.limit ?? 40),
     addressdetails: '1'
   });
 
@@ -78,12 +79,15 @@ export function buildNominatimSearchUrl(query: string, country?: string, options
     params.set('countrycodes', country.toLowerCase());
   }
 
+  for (const { key, value } of options?.osmExclusions ?? []) {
+    params.append("exclude", value === "*" ? `osm.${key}` : `osm.${key}.${value}`);
+  }
   const queryString = String(params);
 
   return `${NOMINATIM_BASE_URL}/search?${queryString}`;
 }
 
-export function nominatimPlace(item: INominatimResponse, fallbackAttribution?: string): Place {
+export function nominatimPlace(item: INominatimResponse): Place {
   return {
     name: item.name && item.name.trim() ? item.name : "",
     latitude: parseFloat(item.lat),
@@ -96,7 +100,7 @@ export function nominatimPlace(item: INominatimResponse, fallbackAttribution?: s
     website: item.extratags?.website || "",
     tags: [item.class, item.type, item.addresstype].filter((tag): tag is string => typeof tag === "string" && Boolean(tag)),
     source: "nominatim",
-    attribution: item.licence || fallbackAttribution || ""
+    attribution: item.licence
   };
 }
 
