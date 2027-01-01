@@ -2,7 +2,9 @@
 
 Search provider for [Places](https://community.obsidian.md/plugins/places) using [Nominatim](https://nominatim.org/), with POI search over OpenStreetMap data.
 
-This is not a stand-alone plugin, to use, install along side [Places](https://community.obsidian.md/plugins/places). Refer to the [sandbox](https://sandbox.obsidian.stanton.dev/places/) for examples.
+This is not a stand-alone plugin, to use, install along side [Places](https://community.obsidian.md/plugins/places).
+
+See the [sandbox](https://sandbox.places.md/) for interactive examples, configuration options, and usage details.
 
 ## Network requests
 

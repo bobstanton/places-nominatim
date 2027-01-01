@@ -71,12 +71,7 @@ export class NominatimApiService implements IPlacesService {
 
       const viewbox = `${bounds.minLng},${bounds.maxLat},${bounds.maxLng},${bounds.minLat}`;
       const url = buildNominatimSearchUrl(searchQuery, this.extensionSettings.country, { viewbox, bounded: true, osmExclusions: options?.osmExclusions });
-      const response = await requestUrl({ url, headers: NOMINATIM_HEADERS });
-      const data = parseNominatimResults(response.json);
-
-      const places: Array<Place> = this.searchResults(data, options);
-
-      return places;
+      return await this.page(url, options);
     } catch (error) {
       logger.scope('Places').error('[Nominatim] lookupPlaceInBounds error:', error);
 
@@ -95,9 +90,22 @@ export class NominatimApiService implements IPlacesService {
   private async executeSearch(query: string, options?: PlaceSearchOptions): Promise<Place[]> {
     await NominatimRateLimiter.wait();
     const url = buildNominatimSearchUrl(query, this.extensionSettings.country, options);
+    return this.page(url, options);
+  }
+
+  private async page(url: string, options?: PlaceSearchOptions, excluded: number[] = []): Promise<Place[]> {
     const response = await requestUrl({ url, headers: NOMINATIM_HEADERS });
     const data = parseNominatimResults(response.json);
-
-    return this.searchResults(data, options);
+    const results = this.searchResults(data.filter(item => !excluded.includes(item.place_id)), options);
+    if (results.length && data.length === 40 && excluded.length < 160) {
+      const ids = [...excluded, ...data.map(item => item.place_id)];
+      results[0].loadMoreResults = async () => {
+        const next = new URL(url);
+        next.searchParams.set("exclude_place_ids", ids.join(","));
+        await NominatimRateLimiter.wait();
+        return this.page(next.href, options, ids);
+      };
+    }
+    return results;
   }
 }
